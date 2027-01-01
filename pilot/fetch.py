@@ -2,19 +2,23 @@
 import csv, io, json, os, re, time, urllib.parse, urllib.request, zipfile
 from datetime import datetime, timezone
 from . import cal
-UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36'
+# 프로그램임을 밝힌다. 브라우저인 척하면 FRED가 응답을 멈춘다 (2027-01-01 실제 실행에서 확인).
+UA = 'pilot-dashboard/1.0 (+https://github.com/cgv0805/pilot)'
+SLOW = {}  # 이번 실행에서 두 번 멈춘 곳은 더 기다리지 않는다
 
-def get(url, tries=3, binary=False, timeout=30, accept='*/*'):
-    err = None
+def get(url, tries=3, binary=False, timeout=20, accept='*/*'):
+    err = None; host = urllib.parse.urlsplit(url).netloc
     for i in range(tries):
+        if SLOW.get(host, 0) >= 2: err = err or RuntimeError('응답 없음'); break
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': accept, 'Accept-Language': 'en-US,en;q=0.9'})
+            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': accept})
             with urllib.request.urlopen(req, timeout=timeout) as r: b = r.read()
             return b if binary else b.decode('utf-8', 'replace')
         except Exception as e:
             err = e
-            if i < tries-1: time.sleep(3*(i+1))
-    raise RuntimeError(f'{urllib.parse.urlsplit(url).netloc}: {type(err).__name__} {err}'[:160])
+            if isinstance(e, TimeoutError) or 'timed out' in str(e): SLOW[host] = SLOW.get(host, 0) + 1
+            if i < tries-1: time.sleep((15 if '429' in str(e) else 3)*(i+1))
+    raise RuntimeError(f'{host}: {type(err).__name__} {err}'[:160])
 
 def epoch(day): return int(datetime.fromisoformat(day+'T00:00:00+00:00').timestamp())
 
@@ -67,19 +71,36 @@ def parse_cboe(text):
     if len(out) < 100: raise ValueError('Cboe 형식')
     return out
 
-def parse_nasdaq(text, symbol):
-    j = json.loads(text); d = j['data']
-    if d['symbol'] != symbol: raise ValueError('종목 불일치')
-    f = lambda s: float(s.replace('$', '').replace(',', ''))
-    out = {}
-    for r in d['tradesTable']['rows']:
-        m, dd, y = r['date'].split('/'); c = f(r['close']); out[f'{y}-{m}-{dd}'] = (c, max(c, f(r['high'])), c)
+def parse_naver(text, target):
+    f = lambda v: float(str(v).replace(',', '')); out = {}
+    for r in json.loads(text):
+        d = r['localTradedAt'][:10]
+        if r['stockExchangeType']['nationCode'] == 'USA' and d <= target and cal.is_session(d) and datetime.fromisoformat(r['localTradedAt']) >= cal.close_time(d):
+            c = f(r['closePrice']); out[d] = (c, max(c, f(r['highPrice'])), c)
+    if not out: raise ValueError('네이버 응답이 비어 있음')
     return out
 
-def nasdaq(symbol, start, target):
-    kind = 'index' if symbol == 'NDX' else 'etf'
-    x = parse_nasdaq(get(f'https://api.nasdaq.com/api/quote/{symbol}/historical?assetclass={kind}&fromdate={start}&todate={target}&limit=400', 2, accept='application/json'), symbol)
-    return {d: v for d, v in x.items() if d <= target}
+def naver(path, target): return parse_naver(get(f'https://api.stock.naver.com/{path}/price?pageSize=20&page=1', 2), target)
+
+def parse_analysis(text, target):
+    j = json.loads(text)
+    if j['status'] != 200: raise ValueError('응답 상태')
+    return {r['t']: (float(r['c']), max(float(r['c']), float(r['h'])), float(r['a'])) for r in j['data'] if r['t'] <= target}
+
+def analysis(symbol, target): return parse_analysis(get(f'https://api.stockanalysis.com/api/symbol/e/{symbol}/history?range=5Y', 2), target)
+
+def parse_h41(html):
+    """연준 H.4.1 원문. FRED가 막혔을 때 쓴다. (날짜, 자산, 재무부 계좌, 역레포) 백만 달러"""
+    def cell(i):
+        m = re.search(rf'<t[dh]\b[^>]*\bid=["\']{i}["\'][^>]*>(.*?)</t[dh]>', html, re.S | re.I)
+        if not m: raise ValueError('H.4.1 칸 ' + i)
+        return re.sub(r'\s+', ' ', re.sub(r'<[^>]*>|&nbsp;|&#160;|&#x0*a0;', ' ', m[1], flags=re.I)).strip()
+    day = datetime.strptime(cell('t7h1c3').replace('.', ''), '%A %b %d, %Y').date()
+    def amount(row, label):
+        if not re.match(label, cell(row+'c1'), re.I): raise ValueError('H.4.1 행 ' + row)
+        return float(cell(row+'c3').replace(',', ''))
+    if day.weekday() != 2 or cell('t8h1c3') != cell('t7h1c3'): raise ValueError('H.4.1 날짜')
+    return day.isoformat(), amount('t7r25', 'Total assets$'), amount('t8r7', r'U\.S\. Treasury, General Account'), amount('t8r3', 'Reverse repurchase agreements')
 
 def parse_treasury(xml):
     out = {}
@@ -152,9 +173,9 @@ def update(raw, now=None):
     def note(name, ok, last, src, msg=''): rep.append(dict(name=name, ok=ok, last=last, source=src, note=msg))
     f = lambda sid: (lambda s: fred(sid, s))
     y = lambda t: (lambda s: {d: x[0] for d, x in yahoo(t, s, target).items()})
-    used, n, miss = merge_close(raw['ndx'], [('Yahoo Finance', y('^NDX')), ('Nasdaq', lambda s: {d: x[0] for d, x in nasdaq('NDX', s, target).items()}), ('FRED', f('NASDAQ100'))], target)
+    used, n, miss = merge_close(raw['ndx'], [('Yahoo Finance', y('^NDX')), ('네이버', lambda s: {d: x[0] for d, x in naver('index/.NDX', target).items()}), ('FRED', f('NASDAQ100'))], target)
     note('나스닥100', not miss, max(raw['ndx']), used or '저장값', '; '.join(n) if miss else '')
-    used, n, miss = merge_close(raw['vix'], [('Cboe', lambda s: parse_cboe(get('https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv'))), ('Yahoo Finance', y('^VIX')), ('FRED', f('VIXCLS'))], target, .003)
+    used, n, miss = merge_close(raw['vix'], [('Cboe', lambda s: parse_cboe(get('https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv'))), ('Yahoo Finance', y('^VIX')), ('네이버', lambda s: {d: x[0] for d, x in naver('index/.VIX', target).items()}), ('FRED', f('VIXCLS'))], target, .003)
     note('VIX', not miss, max(raw['vix']), used or '저장값', '; '.join(n) if miss else '')
     for k in ('QQQ', 'QLD', 'TQQQ'):
         msg, src = '', '저장값'
@@ -162,13 +183,15 @@ def update(raw, now=None):
             try: merge_etf(raw[k], yahoo(k, cal.shift(target, -420), target), target); src = 'Yahoo Finance'
             except Exception as e:
                 msg = str(e)
-                try:
-                    g = nasdaq(k, cal.shift(max(raw[k]), -7), target)
-                    for d in missing(raw[k], target):
-                        p = raw[k][cal.step(d, -1)]
-                        if d not in g: break
-                        raw[k][d] = (g[d][0], g[d][1], g[d][0]*p[2]/p[0]); src = 'Nasdaq'
-                except Exception as e2: msg += ' / ' + str(e2)
+                try: merge_etf(raw[k], {d: x for d, x in analysis(k, target).items() if d >= cal.shift(target, -420)}, target); src = 'Stock Analysis'
+                except Exception as e1:
+                    try:
+                        g = naver('stock/' + dict(QQQ='QQQ.O', QLD='QLD', TQQQ='TQQQ.O')[k], target)
+                        for d in missing(raw[k], target):
+                            p = raw[k][cal.step(d, -1)]
+                            if d not in g: break
+                            raw[k][d] = (g[d][0], g[d][1], g[d][0]*p[2]/p[0]); src = '네이버'
+                    except Exception as e2: msg += f' / {e1} / {e2}'
         miss = missing(raw[k], target); note(k, not miss, max(raw[k]), src, msg if miss else '')
     days = sorted(raw['QQQ'])[-8:]; bad = check_factors(raw, days)
     if bad: note('ETF 등락률 검사', False, bad, '', '2배·3배 ETF 등락이 QQQ와 맞지 않음')
@@ -196,13 +219,17 @@ def update(raw, now=None):
         for d in a:
             if d in t and d in r: raw['fed'][d] = (a[d], t[d], r[d])
         msg = ''
-    except Exception as e: msg = str(e)
+    except Exception as e:
+        msg = str(e)
+        try: d, *x = parse_h41(get('https://www.federalreserve.gov/releases/h41/current/')); raw['fed'][d] = tuple(x); msg = ''
+        except Exception as e2: msg += f' / {e2}'
     last = max(raw['fed']); ok = last >= cal.shift(target, -14); note('연준 대차대조표', ok, last, 'FRED', msg)
+    spx = None
     for key, tick, label in (('sp500_w', '^GSPC', 'S&P 500'), ('soxx_w', 'SOXX', 'SOXX')):
         msg = ''
         if raw[key][-1]['date'] < target:
             try:
-                x = week_rows(yahoo(tick, '2007-12-31', target), target)
+                got = yahoo(tick, '2000-01-01' if key == 'sp500_w' else '2007-12-31', target); x = week_rows(got, target); spx = got if key == 'sp500_w' else spx
                 if len(x) >= len(raw[key]) - 1: raw[key] = x
                 else: msg = '응답 기간이 짧음'
             except Exception as e: msg = str(e)
@@ -211,7 +238,7 @@ def update(raw, now=None):
         try:
             got = {k: {} for k in ('dollar', 'gold', 'sp500')}
             for k, tick in (('dollar', 'DX-Y.NYB'), ('gold', 'GC=F'), ('sp500', '^GSPC')):
-                for d, x in sorted(yahoo(tick, '2000-01-01', target).items()): got[k][d[:7]] = x[0]
+                for d, x in sorted((spx if k == 'sp500' and spx else yahoo(tick, '2000-01-01', target)).items()): got[k][d[:7]] = x[0]
             ms = sorted(set.intersection(*(set(v) for v in got.values())))
             if len(ms) >= len(raw['assets_m']): raw['assets_m'] = [dict(month=m, **{k: round(got[k][m], 2) for k in got}) for m in ms]
             msg = ''

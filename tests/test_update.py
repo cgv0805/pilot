@@ -72,8 +72,8 @@ class T(unittest.TestCase):
     def test_all_down(self):
         raw = frozen(); t, rep = run(Web(frozen(), '2027-01-04', ('http',)), raw, '2027-01-04T22:17:00'); self.assertEqual(max(raw['ndx']), '2026-12-31'); self.assertFalse(rep[0]['ok'])
     def test_intraday_not_used(self):
-        raw = frozen(); run(Web(frozen(), '2027-01-04', ('cboe', 'fred', 'nasdaq'), live=True), raw, '2027-01-04T18:00:00'); self.assertNotIn('2027-01-04', raw['ndx'])
-        raw = frozen(); run(Web(frozen(), '2027-01-04', ('cboe', 'fred', 'nasdaq'), live=True), raw, '2027-01-04T22:17:00'); self.assertNotIn('2027-01-04', raw['ndx'])
+        raw = frozen(); run(Web(frozen(), '2027-01-04', ('cboe', 'fred', 'naver'), live=True), raw, '2027-01-04T18:00:00'); self.assertNotIn('2027-01-04', raw['ndx'])
+        raw = frozen(); run(Web(frozen(), '2027-01-04', ('cboe', 'fred', 'naver'), live=True), raw, '2027-01-04T22:17:00'); self.assertNotIn('2027-01-04', raw['ndx'])
     def test_split(self):
         """3대1 분할로 과거 가격이 바뀌어도 수익률은 그대로다."""
         raw = frozen(); w = Web(frozen(), '2027-01-04'); a = raw['TQQQ']['2024-01-03'][2]/raw['TQQQ']['2012-01-03'][2]
@@ -85,7 +85,9 @@ class T(unittest.TestCase):
         b = io.BytesIO()
         with zipfile.ZipFile(b, 'w') as z: z.writestr('a.csv', 'FREQ,TITLE,Series,2026-Q1,2026-Q2\nQ,"a, b",Q:USD:3P:N:A:I:B:771,7.303,8.052\n')
         self.assertEqual(fetch.parse_gli(b.getvalue()), {'2026Q1': 7.303, '2026Q2': 8.052})
-        self.assertEqual(fetch.parse_nasdaq('{"data":{"symbol":"QQQ","tradesTable":{"rows":[{"date":"12/31/2026","close":"$662.52","high":"669.53"}]}}}', 'QQQ')['2026-12-31'][0], 662.52)
+        n = lambda t, c: dict(localTradedAt=t, closePrice=c, highPrice='30,000', stockExchangeType=dict(nationCode='USA'))
+        self.assertEqual(fetch.parse_naver(json.dumps([n('2027-01-04T12:00:00-05:00', '1'), n('2026-12-31T16:00:00-05:00', '27,264.36')]), '2027-01-04'), {'2026-12-31': (27264.36, 30000.0, 27264.36)})
+        self.assertEqual(fetch.parse_analysis('{"status":200,"data":[{"t":"2026-12-31","o":1,"h":669.5,"c":662.5,"a":662.5}]}', '2026-12-31')['2026-12-31'][2], 662.5)
         self.assertEqual([liquidity.quarter(m, 5) for m in ('2026-12', '2027-02', '2027-01')], ['2026Q2', '2026Q3', '2026Q2'])
     def test_whole_run(self):
         """수집부터 화면 자료까지 한 번에. 공개 기록은 덮어쓰지 않는다."""

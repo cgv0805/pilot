@@ -7,25 +7,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v7
       - run: |
           cat > t.py <<'P'
-          import urllib.request,time
-          H='pilot-dashboard/1.0 (+https://github.com/cgv0805/pilot)';B='Mozilla/5.0'
-          F='https://fred.stlouisfed.org/graph/fredgraph.csv?id=%s&cosd=2026-11-01'
-          T=[('fred none',F%'WALCL',None),('fred honest',F%'WDTGAL',H),('fred moz',F%'WLRRAL',B),('fred honest2',F%'BAMLH0A0HYM2',H),('fred honest3',F%'PPIACO',H),
-          ('h41','https://www.federalreserve.gov/releases/h41/current/',H),('h15','https://www.federalreserve.gov/releases/h15/',H),
-          ('cboe','https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv',H),
-          ('nasdaq ndx','https://api.nasdaq.com/api/quote/NDX/historical?assetclass=index&fromdate=2026-12-20&todate=2026-12-31&limit=40',B),
-          ('nasdaq qqq','https://api.nasdaq.com/api/quote/QQQ/historical?assetclass=etf&fromdate=2026-12-20&todate=2026-12-31&limit=40',B),
-          ('bis','https://data.bis.org/static/bulk/WS_GLI_csv_col.zip',H)]
-          for s in ['%5ENDX','QQQ','QLD','TQQQ','DX-Y.NYB','GC%3DF','%5EVIX','SOXX']:
-              T.append(('yahoo '+s,'https://query1.finance.yahoo.com/v8/finance/chart/'+s+'?range=1mo&interval=1d',B))
-          for n,u,ua in T:
+          import time
+          from pilot import fetch as F, store, liquidity
+          T='2026-12-31'
+          def g(n,f):
               t=time.time()
-              try:
-                  r=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':ua,'Accept':'*/*'} if ua else {}),timeout=15);b=r.read();print('RES',n,r.status,len(b),'%.1fs'%(time.time()-t),b[-70:] if 'fred' in n else b[:60],flush=True)
-              except Exception as e: print('RES',n,'FAIL',type(e).__name__,str(e)[:80],'%.1fs'%(time.time()-t),flush=True)
-              time.sleep(1)
+              try: x=f(); print('RES',n,'OK %.1fs'%(time.time()-t),str(x)[:230],flush=True)
+              except Exception as e: print('RES',n,'FAIL %.1fs'%(time.time()-t),type(e).__name__,str(e)[:150],flush=True)
+          for k in ('QQQ','QLD','TQQQ','^NDX','^VIX'): g('yahoo '+k,lambda:list(F.yahoo(k,'2026-12-20',T).items())[-1])
+          for k in ('QQQ','TQQQ'): g('analysis '+k,lambda:(lambda d:(len(d),d[T],max(d)))(F.analysis(k,T)))
+          for k in ('index/.NDX','index/.VIX','stock/QQQ.O','stock/QLD','stock/TQQQ.O'): g('naver '+k,lambda:(lambda d:(len(d),max(d),d[max(d)]))(F.naver(k,T)))
+          g('h41',lambda:F.parse_h41(F.get('https://www.federalreserve.gov/releases/h41/current/')))
+          g('treasury',lambda:list(F.treasury('2026').items())[-1])
+          for k in ('NASDAQ100','VIXCLS','DGS2','BAA10Y','WALCL','COMPAPER','BUSLOANS','M2NS','QCNPAM770A','PPIACO'): g('fred '+k,lambda:list(F.fred(k,'2026-06-01').items())[-1])
+          g('gli',lambda:list(F.gli().items())[-1])
+          raw=store.load()
+          for k in ('ndx','vix','QQQ','QLD','TQQQ'):
+              for d in [d for d in raw[k] if d>'2026-12-24']: del raw[k][d]
+          raw['sp500_w']=raw['sp500_w'][:-1]
+          t=time.time(); tg,rep=F.update(raw); print('RES FULL %.1fs'%(time.time()-t),tg)
+          for r in rep: print('RES  ',r)
+          s=store.load()
+          print('RES same',[(k,max(abs((raw[k][d][0] if isinstance(raw[k][d],tuple) else raw[k][d])/(s[k][d][0] if isinstance(s[k][d],tuple) else s[k][d])-1) for d in raw[k] if d>'2026-12-24')) for k in ('ndx','vix','QQQ','QLD','TQQQ')])
           P
           python3 t.py
-          for i in WALCL DGS2; do curl -s -m 15 -o o.csv -w "RES curl $i %{http_code} %{time_total} %{size_download}\n" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$i&cosd=2026-12-01"; done
