@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>파일럿 투자판</title>
-<meta name="claude:search" content="나스닥 레버리지 투자 룰 '파일럿 1.0.1'의 오늘 배율을 보여 주는 한국어 투자 대시보드. 오늘 판정, 장기 로그채널, 유동성 선행 그래프, QQQ·QLD·TQQQ 단순 보유와의 성과 비교를 네 개 탭에서 본다.">
+<meta name="claude:search" content="나스닥 레버리지 투자 룰 '파일럿 1.0.1'의 오늘 배율을 보여 주는 한국어 투자 대시보드. 오늘 판정, QQQ가 움직일 때의 포트폴리오 예상, 장기 로그채널, 유동성 선행 그래프, QQQ·QLD·TQQQ 단순 보유와의 성과 비교를 한 페이지에서 본다.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#a53d29">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -20,34 +20,40 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}th{font
 </style></head><body>
 <style>
 header{--f:#33363b;background:var(--f);color:#fff}header .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px}header h1{font-size:18px;font-weight:750}#st{font-size:14px;text-align:right}
-nav{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--card)}nav .w{display:flex;padding:0 8px}nav button{flex:1;font-size:15px;min-height:50px;opacity:.72;border-bottom:3px solid transparent}nav button[aria-selected=true]{opacity:1;font-weight:700;border-color:var(--hot)}
+nav{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--card)}nav .w{display:flex;padding:0 8px}nav a{flex:1;display:grid;place-items:center;font-size:15px;min-height:48px;color:inherit;text-decoration:none;opacity:.75;border-bottom:3px solid transparent;white-space:nowrap}nav a.on{opacity:1;font-weight:700;border-color:var(--hot)}html{scroll-padding-top:60px;scroll-behavior:smooth}section>h2.sec{font-size:26px;margin:38px 0 -2px}details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;list-style:none}summary::after{content:"펼치기";margin-left:auto;font-size:14px;font-weight:500;color:var(--sub)}details[open]>summary::after{content:"접기"}summary::-webkit-details-marker{display:none}details.card{padding-block:12px}
 #alert{display:none;background:#f2c230;color:#221a00;padding:12px 0;font-size:15px}
-.hero{display:none;padding-block:26px 30px}body[data-tab=today] .hero{display:block}.hero .g{display:grid;grid-template-columns:1.5fr 1fr;gap:28px;align-items:end}.big{font-size:clamp(84px,17vw,168px);line-height:.95;font-weight:800;letter-spacing:-.05em}.big small{font-size:.38em;letter-spacing:0;margin-left:.08em}.hero .mix{font-size:20px;font-weight:650;margin-top:10px}.hero dl{margin:0;display:grid;gap:12px}.hero dt{font-size:14px;opacity:.85}.hero dd{margin:0;font-size:20px;font-weight:700;line-height:1.35}.hero dd span{display:block;font-size:14px;font-weight:450;opacity:.9}
+.hero{padding-block:26px 30px}.hero .g{display:grid;grid-template-columns:1.5fr 1fr;gap:28px;align-items:end}.big{font-size:clamp(84px,17vw,168px);line-height:.95;font-weight:800;letter-spacing:-.05em}.big small{font-size:.38em;letter-spacing:0;margin-left:.08em}.hero .mix{font-size:20px;font-weight:650;margin-top:10px}.hero dl{margin:0;display:grid;gap:12px}.hero dt{font-size:14px;opacity:.85}.hero dd{margin:0;font-size:20px;font-weight:700;line-height:1.35}.hero dd span{display:block;font-size:14px;font-weight:450;opacity:.9}
 .rail{position:relative;height:46px;margin-top:26px}.rail i{position:absolute;left:0;right:0;top:12px;height:2px;background:#ffffff66}.rail span{position:absolute;transform:translateX(-50%);font-size:14px;text-align:center;top:22px;opacity:.85;white-space:nowrap}.rail span::before{content:"";position:absolute;left:50%;top:-14px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff}.rail .on{opacity:1;font-weight:750}.rail .on::before{width:24px;height:24px;margin-left:-12px;top:-22px;box-shadow:0 0 0 5px #ffffff40}.rail span:first-of-type{transform:none}.rail span:first-of-type::before{left:4px}.rail span:last-of-type{transform:translateX(-100%)}.rail span:last-of-type::before{left:auto;right:0}
 @media(max-width:720px){.hero .g{grid-template-columns:minmax(0,1fr);gap:22px}.hero dl{grid-template-columns:1fr 1fr}.hero dl .wide{grid-column:1/-1}}
-section{display:none;padding-bottom:40px}body[data-tab=today] #today,body[data-tab=channel] #channel,body[data-tab=liquidity] #liquidity,body[data-tab=record] #record{display:block}
+
 </style>
 <header id="hd"><div class="w top"><h1>파일럿 1.0.1</h1><div id="st">불러오는 중</div></div>
 <div class="w hero"><p id="act" style="font-size:20px;font-weight:700;margin-bottom:10px"></p><div class="g"><div><div class="big" id="lv">–</div><p class="mix" id="mix"></p></div><dl id="side"></dl></div><div class="rail" id="rail"></div></div></header>
 <div id="alert" role="status"><div class="w" id="almsg"></div></div>
-<nav role="tablist"><div class="w"><button role="tab" data-t="today">오늘</button><button role="tab" data-t="channel">장기 위치</button><button role="tab" data-t="liquidity">유동성</button><button role="tab" data-t="record">기록</button></div></nav>
+<nav><div class="w"><a href="#outlook">예상</a><a href="#why">이유</a><a href="#versus">비교</a><a href="#channel">장기 위치</a><a href="#liquidity">유동성</a></div></nav>
 <main class="w">
-<section id="today">
-<style>.seg{display:flex;height:54px;margin-top:16px;gap:2px}.seg div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;overflow:hidden;white-space:nowrap}.seg div:first-child{border-radius:8px 0 0 8px}.seg div:last-child{border-radius:0 8px 8px 0}.ax{position:relative;height:24px;font-size:13px;color:var(--sub)}.ax span{position:absolute;transform:translateX(-50%);top:4px;white-space:nowrap}.ax span:first-child{transform:none}.ax span:last-child{transform:translateX(-100%)}@media(max-width:520px){.ax span:nth-child(2),.ax span:nth-child(6){display:none}}
-.why{list-style:none;margin:12px 0 0;padding:0}.why li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:11px 0;border-top:1px solid var(--line)}.why li:first-child{border:0}.why b{font-weight:650}.why em{font-style:normal;font-weight:700;text-align:right}.why .off{color:var(--sub);font-weight:500}.why small{grid-column:1/-1;font-size:14px;color:var(--sub)}
-.fear{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.fear strong{font-size:34px;line-height:1}.fear .m{flex:1 1 160px;height:10px;border-radius:5px;background:var(--bg);overflow:hidden}.fear .m i{display:block;height:100%;background:var(--ink)}</style>
-<div class="card"><h2 id="nxh"></h2><p class="s" id="nxs"></p><div class="seg" id="seg"></div><div class="ax" id="segax"></div><p class="s" id="nxv" style="margin-top:12px"></p></div>
-<div class="two"><div class="card"><h2>왜 이 배율인가</h2><ul class="why" id="why"></ul></div><div class="card"><h2>방어 장치</h2><ul class="why" id="guard"></ul></div></div>
-<div class="card"><h2 id="ndh"></h2><div class="chart" id="c-ndx"></div></div>
-<div class="card fear"><div><h3>공포 점수</h3><p class="s">참고용, 배율에는 쓰지 않음</p></div><strong id="fs"></strong><div class="m"><i id="fb"></i></div><p class="s" id="ft" style="flex:1 1 220px"></p></div>
-</section>
-<section id="channel">
+<section id="outlook"><h2 class="sec">앞으로 이렇게 움직이면</h2>
+<style>.mv{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.mv strong{font-size:38px;line-height:1.1;font-weight:800}.acc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}.acc div{background:var(--bg);border-radius:10px;padding:14px;border-top:4px solid var(--c)}.acc b{display:block;font-size:27px;line-height:1.25;font-weight:800}.acc span{display:block;font-size:14px;color:var(--sub);line-height:1.45}.acc em{font-style:normal;font-weight:700;color:var(--ink)}
+#ol{position:relative;margin-top:8px;touch-action:pan-y;cursor:ew-resize}#ol svg{display:block;width:100%;overflow:visible}#sl{display:block;width:calc(100% - 42px);height:44px;margin:0 0 0 38px;accent-color:var(--hot);cursor:ew-resize}
+.why{list-style:none;margin:10px 0 0;padding:0}.why li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:11px 0;border-top:1px solid var(--line)}.why li:first-child{border:0}.why b{font-weight:650}.why em{font-style:normal;font-weight:700;text-align:right}.why .off{color:var(--sub);font-weight:500}.why small{grid-column:1/-1;font-size:14px;color:var(--sub)}@media(max-width:560px){.acc{gap:6px}.acc div{padding:10px 9px}.acc b{font-size:20px}.acc span{font-size:13px}}</style>
+<div class="card"><div class="chips" id="olp" style="margin-top:0"></div><div class="mv"><strong id="olq"></strong><span class="s" id="olt"></span></div><div class="acc" id="acc"></div><div id="ol"></div><input type="range" id="sl" aria-label="QQQ가 움직이는 폭"><p class="s" id="oln"></p></div>
+<div class="card"><h2>배율이 바뀌는 조건</h2><p class="s" id="nxs"></p><ul class="why" id="cond"></ul></div></section>
+<section id="why"><h2 class="sec" id="whh"></h2>
+<style>.vote{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}.vote>div{border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}.vote h3{padding:14px 14px 0}.vote p{padding:4px 14px 12px;font-size:14px;color:var(--sub);flex:1}.vote output{display:block;padding:10px 14px;color:#fff;font-weight:750;font-size:19px}.sum{margin-top:14px;padding:16px;border-radius:10px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.sum b{font-size:24px}
+.col{display:grid;gap:16px;align-content:start}.fear{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.fear strong{font-size:34px;line-height:1}.fear .m{flex:1 1 160px;height:10px;border-radius:5px;background:var(--bg);overflow:hidden}.fear .m i{display:block;height:100%;background:var(--ink)}</style>
+<div class="two"><div class="col"><div class="card"><h2>두 평균선의 투표</h2><p class="s">각 선이 배율 하나씩 내고, 평균이 오늘 배율이 됩니다.</p><div class="vote" id="vote"></div><div class="sum" id="sum"></div></div><div class="card fear"><div><h3>공포 점수</h3><p class="s">참고용, 배율에는 쓰지 않음</p></div><strong id="fs"></strong><div class="m"><i id="fb"></i></div><p class="s" id="ft" style="flex:1 1 220px"></p></div></div><div class="card"><h2>방어 장치</h2><ul class="why" id="guard"></ul></div></div>
+<div class="card"><h2 id="ndh"></h2><div class="chart" id="c-ndx"></div></div></section>
+<section id="versus"><h2 class="sec">단순 거치와의 대결</h2>
+<div class="card"><h2 id="vsh"></h2><p class="s" id="vss"></p><div class="chips" id="vsp"></div><div class="chart" id="c-vs"></div><div class="scroll"><table id="vst"></table></div><p class="s" style="margin-top:10px">2010년 3월부터 실제 ETF 가격으로 계산한 과거 모의 성과입니다. 배당 재투자, 편도 비용 0.10%, 현금 이자 연 2.5%를 넣었고 세금과 환율은 뺐습니다. 룰은 이 과거를 보고 만들어졌으므로 앞으로는 이보다 낮게 봐야 합니다.</p></div>
+<div class="card"><h2>언제 시작했든 이겼을까</h2><p class="s">매달 첫 거래일에 각각 시작했다면 파일럿 직투가 앞선 비율</p><table id="duel"></table></div>
+<details class="card"><summary>해마다 비교</summary><p class="s">위는 그해 수익률, 아래 작은 숫자는 그해 가장 깊었던 하락</p><div class="scroll"><table id="yrs"></table></div></details></section>
+<section id="channel"><h2 class="sec">장기 위치</h2>
 <style>.sig{display:grid;grid-template-columns:92px minmax(0,1fr) 64px;align-items:center;gap:12px;padding:10px 0;width:100%;text-align:left;border-top:1px solid var(--line)}.sig:first-child{border:0}.sig[aria-pressed=true] b{color:var(--hot)}.sig i{position:relative;display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line) 0 20%,var(--bg) 20% 80%,var(--line) 80%)}.sig i::before{content:"";position:absolute;left:50%;top:-4px;height:22px;width:2px;background:var(--sub)}.sig i::after{content:"";position:absolute;left:var(--p);top:-2px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--hot);border:2px solid var(--card)}.sig span{text-align:right;font-weight:700}</style>
 <div class="card"><h2 id="chh"></h2><p class="s" id="chs"></p><div class="chips" id="chp"></div><div class="chart" id="c-ch"></div></div>
 <div class="card"><h2>한눈에 비교</h2><p class="s">가운데가 장기 추세선입니다. 왼쪽 끝은 −2.5σ, 오른쪽 끝은 +2.5σ이며, 자산을 누르면 위 차트가 바뀝니다.</p><div id="sigs" style="margin-top:10px"></div></div>
 <div class="card"><h2>신호가 아니라 지도입니다</h2><p style="margin-top:6px">나스닥100의 10년 채널을 과거 시점마다 다시 그려 보니, −1σ 아래에서 1년 뒤 평균 수익률이 1995~2009년에는 +1%, 2010년 이후에는 +36%였습니다. +2σ 위에서는 각각 +34%, +5%였습니다. 시대마다 반대였으므로 위치만 보고 사거나 팔지 않습니다.</p></div>
 </section>
-<section id="liquidity">
+<section id="liquidity"><h2 class="sec">유동성</h2>
 <style>.push{display:grid;grid-template-columns:minmax(0,1.5fr) 62px minmax(0,1fr);gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:15px}.push span{text-align:right}.push i{position:relative;height:18px;display:block;border-left:0}.push i::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--sub)}.push i::after{content:"";position:absolute;top:0;bottom:0;border-radius:3px;background:var(--c);left:var(--l);width:var(--z)}</style>
 <div class="card"><h2 id="ldh"></h2><p class="s" id="lds"></p><div class="chips" id="ldp"></div><div class="chart" id="c-ld"></div><p class="s" id="ldt" style="margin-top:12px"></p></div>
 <div class="two"><div class="card"><h2 id="pth"></h2><p class="s">오른쪽(파랑)은 주가에 유리, 왼쪽(주황)은 불리하게 작용한 항목입니다.</p><div id="parts" style="margin-top:10px"></div></div>
@@ -55,13 +61,11 @@ section{display:none;padding-bottom:40px}body[data-tab=today] #today,body[data-t
 <div class="card"><h2 id="nth"></h2><p class="s">연준 자산에서 재무부 계좌와 역레포를 뺀 금액, 단위 조 달러</p><div class="chart" id="c-nt"></div></div>
 <div class="card"><h2>달러·금·S&amp;P 500, 1년 전보다 얼마나 움직였나</h2><div class="chart" id="c-yy"></div></div>
 </section>
-<section id="record">
-<div class="card"><h2 id="vsh"></h2><p class="s" id="vss"></p><div class="chips" id="vsp"></div><div class="chart" id="c-vs"></div><div class="scroll"><table id="vst"></table></div><p class="s" style="margin-top:10px">2010년 3월부터 실제 ETF 가격으로 계산한 과거 모의 성과입니다. 배당 재투자, 편도 비용 0.10%, 현금 이자 연 2.5%를 넣었고 세금과 환율은 뺐습니다. 룰은 이 과거를 보고 만들어졌으므로 앞으로는 이보다 낮게 봐야 합니다.</p></div>
-<div class="two"><div class="card"><h2>언제 시작했든 이겼을까</h2><p class="s">매달 첫 거래일에 각각 시작했다면 파일럿 직투가 앞선 비율</p><table id="duel"></table></div><div class="card"><h2>실전 기록</h2><p class="s" id="lvs"></p><table id="lvt"></table></div></div>
-<div class="card"><h2>해마다 비교</h2><p class="s">위는 그해 수익률, 아래 작은 숫자는 그해 가장 깊었던 하락</p><div class="scroll"><table id="yrs"></table></div></div>
-<div class="card"><h2>최근 배율 변경</h2><div class="scroll"><table id="chg"></table></div></div>
-<div class="card"><h2>자료 수신 상태</h2><p class="s" id="srs"></p><table id="src"></table></div>
-</section>
+
+<section id="log"><h2 class="sec">기록</h2>
+<details class="card"><summary>실전 판정 기록</summary><p class="s" id="lvs"></p><table id="lvt"></table></details>
+<details class="card"><summary>최근 배율 변경</summary><div class="scroll"><table id="chg"></table></div></details>
+<details class="card"><summary>자료 수신 상태</summary><p class="s" id="srs"></p><table id="src"></table></details></section>
 </main>
 <footer class="w s" style="padding-bottom:40px">연구와 기록을 위한 화면이며 투자 권유가 아닙니다. 계좌 금액이나 개인정보는 담지 않습니다.</footer>
 <script src="app.js"></script></body></html>

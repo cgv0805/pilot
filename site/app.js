@@ -32,6 +32,25 @@ function chart(id,o){const el=$(id);el.onpointermove=el.onpointerleave=el.onpoin
 const chips=(id,list,cur,fn)=>{$(id).innerHTML=list.map(([k,n])=>`<button data-k="${k}" aria-pressed="${k===cur}">${n}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('button');if(b)fn(b.dataset.k)}};
 const li=(n,v,t,on)=>`<li><b>${n}</b><em class="${on===false?'off':''}">${v}</em><small>${t}</small></li>`;
 
+let om='day',ov='move',ox=-3;const ACC=[['직투','var(--hot)',1],['ISA','var(--vio)',2],['연금저축','var(--blue)',3]];
+// QQQ 움직임에 따른 세 계좌의 예상 수익률. 곡선, 배율 띠, 막대 조절기가 같은 가로축을 쓴다.
+function outlook(){const A=D.outlook[om+'_'+ov],lim=A.at(-1)[0];ox=Math.max(-lim,Math.min(lim,ox));const r=A.reduce((a,b)=>Math.abs(b[0]-ox)<Math.abs(a[0]-ox)?b:a),el=$('ol'),W=el.clientWidth;if(!W)return;
+ $('olp').innerHTML=[['day','다음 거래일 하루'],['month','한 달 동안']].map(([k,n])=>`<button data-m="${k}" aria-pressed="${k===om}">${n}</button>`).join('')+'<span style="flex-basis:100%;height:0"></span>'+[['move','VIX도 함께 변화'],['hold','VIX는 그대로']].map(([k,n])=>`<button data-v="${k}" aria-pressed="${k===ov}">${n}</button>`).join('');
+ $('olp').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)om=b.dataset.m;else ov=b.dataset.v;outlook()};
+ $('olq').textContent=`QQQ ${r[0]?pc(r[0]):'0%'}`;$('olt').textContent=`약 ${nf(D.prices.QQQ.close*(1+r[0]/100))}달러, VIX는 ${r[6]}로 가정${r[7].length>1?`. 직투 배율 ${r[7].map(v=>LV[v]).join(' → ')}`:''}`;
+ const won=v=>{const m=Math.round(Math.abs(v)*10);return m?`1,000만 원당 ${v>0?'+':'−'}${nf(m)}만 원`:'1,000만 원당 변화 없음'};
+ $('acc').innerHTML=ACC.map(([n,c,i])=>`<div style="--c:${c}"><span>${n}</span><b>${r[i]?pc(r[i]):'0%'}</b><span>${won(r[i])}</span><span>그 뒤 <em>${i===3?'1배':LV[r[3+i]]}</em></span></div>`).join('');
+ const H=W<520?230:280,L=46,R=12,T=14,B=72,all=A.flatMap(q=>[q[1],q[2],q[3]]),m=Math.max(...all.map(Math.abs))*1.04,X=v=>L+(v+lim)/(2*lim)*(W-L-R),Y=v=>T+(m-v)/(2*m)*(H-T-B),st=m>45?25:m>25?15:10;let h='';
+ for(let v=-Math.floor(m/st)*st;v<=m;v+=st)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(${v?'--line':'--sub'})"/><text x="${L-7}" y="${Y(v)+4}" text-anchor="end">${v?pc(v,0):'0%'}</text>`;
+ for(let v=-lim;v<=lim;v+=5)if(W>=520||(lim===15?Math.abs(v)!==10:v%10===0))h+=`<text x="${X(v)}" y="${H-4}" text-anchor="${v===-lim?'start':v===lim?'end':'middle'}">${v?pc(v,0):'지금'}</text>`;
+ h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H-B}" stroke="var(--sub)" stroke-dasharray="2 4"/>`;
+ [...ACC].reverse().forEach(([n,c,i])=>h+=`<path d="${A.map((q,j)=>(j?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[i]).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="${i===1?3:2}"/>`);
+ [[4,'직투',H-B+12],[5,'ISA',H-B+32]].forEach(([i,n,y])=>{h+=`<text x="${L-7}" y="${y+13}" text-anchor="end">${n}</text>`;let a=0;A.forEach((q,j)=>{if(j===A.length-1||A[j+1][i]!==q[i]){const x0=a?X((A[a][0]+A[a-1][0])/2):X(-lim),x1=j===A.length-1?X(lim):X((q[0]+A[j+1][0])/2);h+=`<rect x="${x0}" width="${Math.max(1,x1-x0-1)}" y="${y}" height="18" fill="${FILL[q[i]]}"/>`+(x1-x0>46?`<text x="${(x0+x1)/2}" y="${y+13}" text-anchor="middle" style="fill:#fff;font-weight:650">${LV[q[i]]}</text>`:'');a=j+1}})});
+ h+=`<line x1="${X(r[0])}" x2="${X(r[0])}" y1="${T}" y2="${H-B+52}" stroke="var(--ink)" stroke-width="2"/>`+ACC.map(([n,c,i])=>`<circle cx="${X(r[0])}" cy="${Y(r[i])}" r="6" fill="${c}" stroke="var(--card)" stroke-width="2"/>`).join('');
+ el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="QQQ 움직임별 계좌 예상 수익률과 배율">${h}</svg>`;
+ const sl=$('sl');sl.min=-lim;sl.max=lim;sl.step=.5;sl.value=r[0];sl.setAttribute('aria-valuetext',`QQQ ${pc(r[0])}, 직투 ${pc(r[1])}`);sl.oninput=()=>{ox=+sl.value;outlook()};
+ const mv=e=>{if(e.type==='pointermove'&&e.pointerType==='mouse'&&!e.buttons)return;ox=-lim+(e.clientX-el.getBoundingClientRect().left-L)/(W-L-R)*2*lim;outlook()};el.onpointerdown=el.onpointermove=mv;
+ $('oln').innerHTML=(om==='day'?'다음 종가 하루의 예상입니다.':'21거래일 동안 매일 같은 비율로 움직이고, 배율이 바뀌면 룰대로 갈아탄다고 가정했습니다. 실제로는 오르내림이 섞여 레버리지 수익이 이보다 낮아질 수 있습니다.')+(ov==='move'?` VIX는 최근 10년 평균처럼 QQQ가 1% 내릴 때 약 ${Math.abs(D.outlook.beta).toFixed(0)}% 오른다고 봤습니다.`:'')+' 지금 룰대로 보유 중인 비중 기준이며, 세금과 환율, 거래비용은 뺐습니다.'}
 function today(){const s=D.signal,b=D.bar,q=D.state,c=D.closes[0],ch=s.direct!==s.prev||s.isa!==s.prev_isa;
  $('hd').style.setProperty('--f',FILL[s.direct]);document.querySelector('meta[name=theme-color]').content=FILL[s.direct];
  const done=Date.now()>new Date(c.at);
@@ -39,16 +58,17 @@ function today(){const s=D.signal,b=D.bar,q=D.state,c=D.closes[0],ch=s.direct!==
  $('lv').innerHTML=s.direct?`${s.direct}<small>배</small>`:'현금';$('mix').textContent='직투 · '+MIX[s.direct];
  $('side').innerHTML=`<div><dt>ISA</dt><dd>${LV[s.isa]}<span>${IMIX[s.isa]}</span></dd></div><div><dt>연금저축</dt><dd>1배 유지<span>계속 보유하고 적립</span></dd></div><div class="wide"><dt>다음 미국 종가 (한국시간)</dt><dd>${kst(c.at)}<span>${md(s.date)} 종가로 판정, ${md(s.since)}${Date.parse(s.since)>Date.now()?' 종가부터 적용':'부터 이 배율'}</span></dd></div>`;
  $('rail').innerHTML='<i></i>'+[0,1,1.5,2.25,3].map(v=>`<span class="${v===s.direct?'on':''}" style="left:${v/3*100}%">${LV[v]}</span>`).join('');
- const n=D.next,sg=n.segments,cur=sg.find(x=>x.lo<=0&&x.hi>=0),up=sg.slice(sg.indexOf(cur)+1).find(x=>x.hi-x.lo>=.5),dn=sg.slice(0,sg.indexOf(cur)).reverse().find(x=>x.hi-x.lo>=.5);
- $('nxh').textContent=[up&&`다음 종가가 ${pc(up.lo)} 이상이면 ${LV[up.level]}`,dn&&`${pc(dn.hi)} 이하면 ${LV[dn.level]}`].filter(Boolean).join(', ')||'다음 종가가 ±15% 안이면 배율이 그대로입니다';
- $('nxs').textContent=`${md(n.date)} 나스닥100 종가를 바꿔 가며 미리 계산한 결과입니다. 지금 지수는 ${nf(b.ndx)}이고 VIX는 오늘과 같다고 가정했습니다.`;
- $('seg').innerHTML=sg.map(x=>`<div style="flex:${Math.max(.1,x.hi-x.lo+.1)};background:${FILL[x.level]}" title="${pc(x.lo)} ~ ${pc(x.hi)}: ${LV[x.level]}">${x.hi-x.lo>2?LV[x.level]:''}</div>`).join('');
- $('segax').innerHTML=[-15,-10,-5,0,5,10,15].map(v=>`<span style="left:${(v+15)/30*100}%">${v?pc(v,0):'0%'}</span>`).join('');
- const calm=b.vix10<18,thin=sg.filter(x=>x.hi-x.lo<.5);$('nxv').textContent=(calm?(n.vix_calm>0?`VIX가 ${n.vix_calm} 이상으로 뛰면 10일 평균이 18을 넘어 판정이 달라질 수 있습니다.`:''):(n.vix_calm>0?`VIX가 ${n.vix_calm}보다 낮아지면 10일 평균이 18 아래로 내려와 판정이 달라질 수 있습니다.`:'VIX 10일 평균은 내일 안에 18 아래로 내려오기 어렵습니다.'))+(thin.length?` ${thin.map(x=>`${pc(x.lo)}~${pc(x.hi)}는 ${LV[x.level]}`).join(', ')}인 좁은 구간도 있습니다.`:'')+(n.month_end?' 이날은 월말이라 거시 경보도 새로 정해집니다.':'');
- const tr=(k,ma)=>{const g=(b.ndx/ma-1)*100,on=q['up'+k];return li(k+'일 추세',on?'상승':'하락',`평균선 ${nf(ma)}보다 ${pc(g)}. ${on?nf(ma*.97)+' 아래로 내려가면 하락':nf(ma*1.01)+'를 넘으면 상승'}으로 바뀝니다.`)};
- $('why').innerHTML=tr('200',b.ma200)+tr('250',b.ma250)+li('VIX 10일 평균',b.vix10.toFixed(1),`오늘 VIX ${b.vix}. 18 아래는 안정, 28 이상은 불안으로 봅니다.`)+li('낙폭 제한',q.brake?'켜짐':'꺼짐',`1년 최고 종가보다 ${pc(D.drawdown)}. 15% 떨어지면 켜지고 8% 안으로 회복하면 꺼집니다.`,q.brake);
+ const n=D.next,sg=n.segments,cur=sg.find(x=>x.lo<=0&&x.hi>=0),k=sg.indexOf(cur);
+ $('nxs').textContent=`${md(n.date)} 종가 기준이고, 나머지는 오늘 그대로라고 봅니다.`;
+ const row=(t,v,sub='')=>`<li><b>${t}</b><em>${v}</em>${sub?`<small>${sub}</small>`:''}</li>`,lim=(x,i)=>i>k?(x.hi>=15?`나스닥100 ${pc(x.lo)} 이상`:`나스닥100 ${pc(x.lo)}에서 ${pc(x.hi)}`):(x.lo<=-15?`나스닥100 ${pc(x.hi)} 이하`:`나스닥100 ${pc(x.hi)}에서 ${pc(x.lo)}`);
+ const calm=b.vix10<18,vc=n.vix_calm;
+ $('cond').innerHTML=sg.map((x,i)=>i===k?'':row(lim(x,i),LV[x.level],i>k?nf(b.ndx*(1+x.lo/100))+' 이상':nf(b.ndx*(1+x.hi/100))+' 이하')).reverse().join('')+n.flips.filter(f=>f.level===s.direct).map(f=>row(`나스닥100 ${pc(f.at)} ${f.at<0?'이하':'이상'}`,`${LV[f.level]} 유지`,`${f.line}일선 판정이 ${f.up?'상승':'하락'}으로 바뀝니다.${!f.up&&n.flips.length&&q.brake&&f.level===2.25?' 두 선이 모두 하락이면 룰은 3배가 되지만, 낙폭 제한이 켜져 있어 새 3배 진입은 막습니다.':''}`)).join('')+(vc>9?row(calm?`VIX 종가 ${vc.toFixed(1)} 이상`:`VIX 종가 ${vc.toFixed(1)} 미만`,'다시 계산',`10일 평균이 18을 ${calm?'넘어':'밑돌아'} 아래쪽 평균선의 표가 바뀝니다.`):'')+row('경보가 하나라도 켜지면','다시 계산','거품, 금리 역전, 단기금리, 폭락 경보입니다.')+(n.month_end?row('월말 거시 경보','새로 판정','이날은 월말이라 경보도 다시 정해집니다.'):'');
+ const t=D.votes,vt=(d,ma,v)=>{const up=q['up'+d],g=(b.ndx/ma-1)*100;return`<div><h3>${d}일선: ${up?'상승':'하락'}</h3><p>${nf(ma)}보다 ${pc(g)}. ${up?nf(ma*.97)+' 아래로 내려가면 하락':nf(ma*1.01)+'를 넘으면 상승'}으로 바뀝니다.<br>${up?(b.vix10>=28?'VIX 10일 평균이 28 이상이라 1.5배':q.brake?`1년 고점보다 ${pc(D.drawdown)}라 낙폭 제한이 켜져 1.5배`:'불안 신호가 없어 3배'):(t.alarm?'경보가 켜져 있어 ':'경보가 없고 ')+`VIX 10일 평균이 ${b.vix10.toFixed(1)}로 ${calm?'18 아래라':'18 이상이라'} ${LV[v]}`}</p><output style="background:${FILL[v]}">${LV[v]}</output></div>`};
+ $('whh').textContent=`왜 ${LV[s.direct]}인가`;$('vote').innerHTML=vt('200',b.ma200,t.v200)+vt('250',b.ma250,t.v250);
+ const cap=s.direct<Math.max(t.base,q.stop!=null?1.5:0)?'과열 또는 월말 경보로 1배까지 제한':q.stop!=null?'공포 진정으로 1.5배 조기 재진입':t.guard?'두 선이 모두 하락이라 새 3배 진입은 막음':t.mean!==t.base?`평균 ${t.mean}배를 아래 단계로 맞춤`:`평균 ${t.mean}배, 추가 제한 없음`;
+ $('sum').style.background=FILL[s.direct];$('sum').innerHTML=`<span>${cap}</span><b>직투 ${LV[s.direct]}</b>`;
  const al=(n,v,t)=>li(n,v?'켜짐':'꺼짐',t+(v>1?` 남은 거래일 ${v}일.`:''),!!v);
- $('guard').innerHTML=al('거품 경보',q.bubble,`지수가 1,000일 평균의 2배(${nf(b.ma1000*2)})에 닿으면 켜집니다.`)+al('금리 역전 경보',q.inversion,`10년물과 2년물 금리 차가 지금 ${b.curve.toFixed(2)}%p. 음수가 되면 켜집니다.`)+al('단기금리 경보',q.short,`3개월물이 1년간 ${b.rise.toFixed(2)}%p 변했습니다. 1%p 이상 오르면 켜집니다.`)+al('폭락 경보',+q.crash,'1년 최고점보다 25% 떨어지면 켜집니다.')+al('주봉 과열',+q.hot,'QQQ가 200일선보다 15% 높으면 1배로 제한합니다.')+al('월말 거시 경보',+q.macro,'유동성 감소와 금리 상승이 겹치면 1배로 제한합니다.');
+ $('guard').innerHTML=li('낙폭 제한',q.brake?'켜짐':'꺼짐',`1년 최고 종가보다 ${pc(D.drawdown)}. 15% 떨어지면 켜지고 8% 안으로 회복하면 꺼집니다.`,q.brake)+al('거품 경보',q.bubble,`지수가 1,000일 평균의 2배(${nf(b.ma1000*2)})에 닿으면 켜집니다.`)+al('금리 역전 경보',q.inversion,`10년물과 2년물 금리 차가 지금 ${b.curve.toFixed(2)}%p. 음수가 되면 켜집니다.`)+al('단기금리 경보',q.short,`3개월물이 1년간 ${b.rise.toFixed(2)}%p 변했습니다. 1%p 이상 오르면 켜집니다.`)+al('폭락 경보',+q.crash,'1년 최고점보다 25% 떨어지면 켜집니다.')+al('주봉 과열',+q.hot,'QQQ가 200일선보다 15% 높으면 1배로 제한합니다.')+al('월말 거시 경보',+q.macro,'유동성 감소와 금리 상승이 겹치면 1배로 제한합니다.');
  const r=D.recent,g=r.close.at(-1)/r.ma200.at(-1)-1,g2=r.close.at(-1)/r.ma250.at(-1)-1;$('ndh').textContent=`나스닥100은 200일선 ${g<0?'아래':'위'} ${Math.abs(g*100).toFixed(1)}%, 250일선 ${g2<0?'아래':'위'} ${Math.abs(g2*100).toFixed(1)}%`;
  chart('c-ndx',{x:r.dates,log:true,alt:'최근 2년 나스닥100과 200일선, 250일선',ax:v=>nf(v),fm:v=>nf(v),s:[{n:'나스닥100',v:r.close,c:'var(--ink)',dot:1},{n:'200일선',v:r.ma200,c:'var(--hot)'},{n:'250일선',v:r.ma250,c:'var(--blue)'}],extra:i=>`<br>그날 판정 ${LV[r.level[i]]}`});
  const f=D.fear;$('fs').textContent=f.score;$('fb').style.width=f.score+'%';$('ft').textContent=`100에 가까울수록 공포가 큽니다. 2011년 이후 이보다 높거나 같았던 날은 ${f.higher}%입니다.`}
@@ -61,7 +81,7 @@ function channel(){const c=D.channels[asset],F=c.fits,keys=[['all',F.all.start.s
  const i0=c.dates.length-f.n-1,ds=c.dates.slice(i0),pr=c.close.slice(i0),t0=ymd(ds[0]),last=ymd(ds.at(-1)),fx=[];for(let k=4;k<=52;k+=4)fx.push(new Date(last+k*7*864e5).toISOString().slice(0,10));
  const dd=[...ds,...fx],wk=d=>Math.round((ymd(d)-t0)/6048e5),ln=k=>dd.map(d=>Math.exp(f.a+f.k*wk(d)+k*f.s)),p=[...pr,...fx.map(()=>null)],d=v=>c.unit+(v<100?nf(v,1):nf(v));
  chart('c-ch',{x:dd,log:true,h:innerWidth<560?340:460,alt:`${c.label} 주봉 로그채널`,ax:v=>c.unit+nf(v,v<1?1:0),fm:d,bands:[{lo:ln(-2),hi:ln(2),c:'var(--blue)',o:.1},{lo:ln(-1),hi:ln(1),c:'var(--blue)',o:.13}],s:[{n:'+2σ',v:ln(2),c:'var(--blue)',w:1,d:'4 4'},{n:'추세선',v:ln(0),c:'var(--blue)',w:2},{n:'−2σ',v:ln(-2),c:'var(--blue)',w:1,d:'4 4'},{n:c.label,v:p,c:'var(--hot)',w:2,dot:1}],more:'<span>진한 띠 ±1σ, 옅은 띠 ±2σ, 마지막 1년은 추세선을 그대로 늘린 것</span>'});
- $('sigs').innerHTML=Object.entries(D.channels).map(([k,v])=>{const z=v.fits[fit].z;return`<button class="sig" data-k="${k}" aria-pressed="${k===asset}"><b>${v.label}</b><i style="--p:${Math.max(3,Math.min(97,50+z*20))}%"></i><span>${sg(z)}</span></button>`}).join('');$('sigs').onclick=e=>{const b=e.target.closest('button');if(b){asset=b.dataset.k;channel();$('chh').scrollIntoView({block:'center'})}}}
+ $('sigs').innerHTML=Object.entries(D.channels).map(([k,v])=>{const z=v.fits[fit].z;return`<button class="sig" data-k="${k}" aria-pressed="${k===asset}"><b>${v.label}</b><i style="--p:${Math.max(3,Math.min(97,50+z*20))}%"></i><span>${sg(z)}</span></button>`}).join('');$('sigs').onclick=e=>{const b=e.target.closest('button');if(b){asset=b.dataset.k;channel();$('chh').scrollIntoView({block:'start'})}}}
 
 function liquidity(){const q=D.liq,l=q.lead,z=l.at(-1),S=q.stats;const[y,m]=z[0].split('-');
  $('ldh').textContent=`유동성으로 본 ${y}년 ${+m}월까지의 QQQ: ${pc(z[1],0)}`;$('lds').textContent=`${q.month.replace('-','년 ')}월 말까지의 자료로 계산했고, 80% 범위는 ${pc(z[1]-z[2],0)}에서 ${pc(z[1]+z[2],0)}입니다. 매달 말에 새 점이 하나씩 늘어납니다.`;
@@ -91,12 +111,9 @@ function record(){const p=D.perf,n=p.dates.length,end=p.dates[n-1],back=y=>{cons
 // 자동 실행이 멈춰도 화면이 스스로 알아챈다
 function health(){const now=Date.now(),miss=D.closes.filter(c=>c.date>D.signal.date&&now>+new Date(c.at)+5*36e5),sev=miss.length>=1&&now>+new Date(D.closes[0].at)+18*36e5;$('st').textContent=miss.length?'새 판정 대기':`${md(D.signal.date)} 종가까지 정상`;
  $('alert').style.display=miss.length?'block':'none';$('almsg').textContent=miss.length?`${md(miss.at(-1).date)} 종가 판정이 아직 없습니다. 아래는 ${md(D.signal.date)} 종가 기준입니다.${D.waiting?' 기다리는 자료: '+D.waiting+'.':''} ${sev?'하루 가까이 늦었으니 이 화면만 보고 매매하지 마세요.':'자동으로 다시 시도합니다.'}`:''}
-const V={today,channel,liquidity,record};
-function draw(){if(!D)return;today();if(document.body.dataset.tab!=='today')V[document.body.dataset.tab]();health()}
-function go(t){if(!V[t])t='today';document.body.dataset.tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));draw()}
-document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b){history.replaceState(null,'','#'+b.dataset.t);go(b.dataset.t);if(scrollY>document.querySelector('nav').offsetTop)scrollTo(0,$('hd').offsetHeight)}};
-addEventListener('hashchange',()=>go(location.hash.slice(1)));
+function draw(){if(!D)return;for(const f of[today,outlook,record,channel,liquidity])f();health()}
+const links=[...document.querySelectorAll('nav a')],spy=()=>{let c=null;for(const a of links)if($(a.hash.slice(1)).getBoundingClientRect().top<140)c=a;for(const a of links)a.classList.toggle('on',a===c)};addEventListener('scroll',spy,{passive:true});
 let ow=0,tm;new ResizeObserver(()=>{if(innerWidth!==ow){ow=innerWidth;clearTimeout(tm);tm=setTimeout(draw,120)}}).observe(document.documentElement);
-async function load(){try{let r=await fetch('data.json?'+Math.floor(Date.now()/3e5),{cache:'no-store'}).catch(()=>null);if(!r?.ok)r=await fetch('data.json');if(!r.ok)throw 0;const d=await r.json();if(!D||d.built!==D.built){D=d;go(document.body.dataset.tab||location.hash.slice(1))}else health()}catch{if(!D)$('st').textContent='자료를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.';else health()}}
-document.body.dataset.tab=V[location.hash.slice(1)]?location.hash.slice(1):'today';load();setInterval(load,6e5);document.addEventListener('visibilitychange',()=>document.hidden||load());
+async function load(){try{let r=await fetch('data.json?'+Math.floor(Date.now()/3e5),{cache:'no-store'}).catch(()=>null);if(!r?.ok)r=await fetch('data.json');if(!r.ok)throw 0;const d=await r.json();if(!D||d.built!==D.built){const f=!D;D=d;draw();if(f&&location.hash)$(location.hash.slice(1))?.scrollIntoView();spy()}else health()}catch{if(!D)$('st').textContent='자료를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.';else health()}}
+load();setInterval(load,6e5);document.addEventListener('visibilitychange',()=>document.hidden||load());
 }

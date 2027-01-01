@@ -32,6 +32,7 @@ jobs:
         with:
           ref: main
       - name: 룰과 수집기 시험
+        if: github.event_name != 'schedule'
         run: python3 -m unittest discover -s tests -t .
       - name: 자료 수집과 판정
         id: run

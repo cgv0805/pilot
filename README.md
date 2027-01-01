@@ -13,11 +13,12 @@
 
 | 자료 | 1순위 | 예비 |
 |---|---|---|
-| 나스닥100 | Yahoo Finance | Nasdaq, FRED |
-| VIX | Cboe | Yahoo Finance, FRED |
-| QQQ·QLD·TQQQ | Yahoo Finance | Nasdaq |
+| 나스닥100 | Yahoo Finance | 네이버, FRED |
+| VIX | Cboe | Yahoo Finance, 네이버, FRED |
+| QQQ·QLD·TQQQ | Yahoo Finance | Stock Analysis, 네이버 |
 | 국채 금리 | 미 재무부 | FRED |
-| Baa·연준·물가·대출·M2·기업어음·중국 신용 | FRED | FRED API (키를 넣은 경우) |
+| 연준 대차대조표 | FRED | 연준 H.4.1 원문 |
+| Baa·물가·대출·M2·기업어음·중국 신용 | FRED | FRED API (키를 넣은 경우) |
 | 미국 밖 달러 신용 | BIS | 저장값 |
 | S&P 500·SOXX·금·달러 | Yahoo Finance | 저장값 |
 

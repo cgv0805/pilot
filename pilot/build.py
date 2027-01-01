@@ -62,17 +62,45 @@ def reason(x):
 def scenarios(out, inp):
     """다음 종가를 여러 값으로 바꿔 넣어 배율이 달라지는 지점을 찾는다. VIX는 오늘 값 그대로 둔다."""
     last = out[-1]; d = last['bar']['next']; e = cal.step(d); c = inp.close; b0 = last['bar']; s = last['state']; qs = [inp.q[k] for k in inp.qd[-199:]]
-    v = [inp.v[x] for x in inp.days[-19:]]; weekend = cal.D(d).isocalendar()[:2] != cal.D(e).isocalendar()[:2]; res = []
+    v = [inp.v[x] for x in inp.days[-19:]]; weekend = cal.D(d).isocalendar()[:2] != cal.D(e).isocalendar()[:2]; res = []; flips = {}
     for i in range(-150, 151):
         x = c[-1]*(1+i/1000); seg = c[-999:] + [x]
         b = dict(b0, ndx=x, ma200=sum(seg[-200:])/200, ma250=sum(seg[-250:])/250, ma1000=sum(seg)/1000, high252=max(seg[-252:]), low61=min(c[-61:]),
             vix=b0['vix'], vix10=(sum(v[-9:])+b0['vix'])/10, vix20=max(v+[b0['vix']]), gap=None, month=None)
         if weekend and len(qs) == 199: q = qs[-1]*(1+i/1000); b['gap'] = q/((sum(qs)+q)/200)-1
-        try: lv = engine.decide(s, b)[2]
-        except engine.Wait: lv = None
+        try: s2, _, lv, _ = engine.decide(s, b)
+        except engine.Wait: s2, lv = s, None
+        for k in ('up200', 'up250'):  # 평균선 판정이 바뀌는 가장 가까운 지점
+            if s2[k] != s[k] and (k not in flips or abs(i) < abs(flips[k]['i'])): flips[k] = dict(i=i, line=k[2:], up=s2[k], at=i/10, price=round(x), level=lv)
         if not res or res[-1]['level'] != lv: res.append(dict(level=lv, lo=i/10, hi=i/10, price=round(x)))
         res[-1]['hi'] = i/10
-    return dict(date=d, segments=res, vix_calm=round(180-sum(v[-9:]), 1), vix_high=round(280-sum(v[-9:]), 1), month_end=d[:7] != e[:7])
+    return dict(date=d, segments=res, flips=sorted(flips.values(), key=lambda f: -f['i']), vix_calm=round(180-sum(v[-9:]), 1), vix_high=round(280-sum(v[-9:]), 1), month_end=d[:7] != e[:7])
+
+def votes(x):
+    """두 평균선이 각각 몇 배에 표를 던졌는지"""
+    s, b = x['state'], x['bar']; alarm = bool(s['bubble'] or s['inversion'] or s['short'] or s['crash']); calm = b['vix10'] < 18
+    above = 1.5 if b['vix10'] >= 28 or s['brake'] else 3.0; below = (1.5 if calm else 0.0) if alarm else (3.0 if calm else 2.25)
+    v = [min(above if s[k] else below, 2.25 if s['bubble'] else 3.0) for k in ('up200', 'up250')]
+    return dict(v200=v[0], v250=v[1], mean=sum(v)/2, base=s['base'], alarm=alarm, guard=sum(v)/2 > 2.25 and s['base'] == 2.25 and s['brake'] and not s['up200'] and not s['up250'])
+
+def outlook(out, inp):
+    """QQQ가 하루 또는 한 달(21거래일) 동안 움직일 때의 계좌 수익률과 배율. 비용과 추적오차는 뺀 근삿값이다."""
+    import math
+    c0, d0, b0 = inp.close[-1000:], inp.days[-1], out[-1]['bar']; v0 = [inp.v[x] for x in inp.days[-20:]]; q0 = [inp.q[k] for k in inp.qd[-200:]]
+    pr = [(math.log(inp.close[i]/inp.close[i-1]), math.log(inp.v[inp.days[i]]/inp.v[inp.days[i-1]])) for i in range(len(inp.days)-2520, len(inp.days))]
+    mx, my = st.fmean(a for a, _ in pr), st.fmean(b for _, b in pr); beta = sum((a-mx)*(b-my) for a, b in pr)/sum((a-mx)**2 for a, _ in pr)
+    def path(total, n, k):
+        g = (1+total)**(1/n); c, v, q = list(c0), list(v0), list(q0); s = out[-1]['state']; d = d0
+        held = (out[-2]['direct'], out[-2]['isa']); sig = (out[-1]['direct'], out[-1]['isa']); val = [1., 1., 1.]; seq = [sig[0]]
+        for _ in range(n):
+            d = cal.step(d); e = cal.step(d); c.append(c[-1]*g); q.append(q[-1]*g); v.append(max(9, min(90, v[-1]*math.exp(k*math.log(g)))))
+            val = [val[0]*max(0, 1+held[0]*(g-1)), val[1]*max(0, 1+held[1]*(g-1)), val[2]*g]; held = sig
+            b = dict(b0, ndx=c[-1], ma200=sum(c[-200:])/200, ma250=sum(c[-250:])/250, ma1000=sum(c[-1000:])/1000, high252=max(c[-252:]), low61=min(c[-62:-1]), vix=v[-1], vix10=sum(v[-10:])/10, vix20=max(v[-20:]), gap=None, month=None)
+            if cal.D(d).isocalendar()[:2] != cal.D(e).isocalendar()[:2]: b['gap'] = q[-1]/(sum(q[-200:])/200)-1
+            s, _, a, i = engine.decide(s, b); sig = (a, i)
+            if seq[-1] != a: seq.append(a)
+        return [round(total*100, 1), *(round((x-1)*100, 1) for x in val), sig[0], sig[1], round(v[-1], 1), seq]
+    return dict(beta=round(beta, 2), **{f'{n}_{m}': [path(x/200, k, b) for x in range(-lim*2, lim*2+1)] for n, k, lim in (('day', 1, 15), ('month', 21, 20)) for m, b in (('move', beta), ('hold', 0))})
 
 def channel(rows, label, unit):
     import math
@@ -133,7 +161,7 @@ def build(raw, target, rep, now=None, path=None):
         # 앱이 스스로 늦었는지 판단하도록 앞으로의 마감 시각을 함께 보낸다 (서머타임 반영)
         closes=[dict(date=d, at=cal.close_time(d).astimezone(timezone.utc).isoformat(timespec='minutes')) for d in [b['next'], *[x for x in due if x > b['next']]]],
         signal=dict(date=b['date'], exec=b['next'], direct=L['direct'], isa=L['isa'], prev=out[-2]['direct'], prev_isa=out[-2]['isa'], why=reason(L), since=ch[-1]['bar']['next'], since_signal=ch[-1]['bar']['date']),
-        bar={k: (round(v, 4) if isinstance(v, float) else v) for k, v in b.items()}, state=s, drawdown=round((b['ndx']/b['high252']-1)*100, 1), next=scenarios(out, inp), fear=fear(raw),
+        bar={k: (round(v, 4) if isinstance(v, float) else v) for k, v in b.items()}, state=s, drawdown=round((b['ndx']/b['high252']-1)*100, 1), next=scenarios(out, inp), votes=votes(L), outlook=outlook(out, inp), fear=fear(raw),
         prices={k: dict(date=max(raw[k]), close=round(raw[k][max(raw[k])][0], 2), chg=round((lambda d: raw[k][d[-1]][2]/raw[k][d[-2]][2]-1)(sorted(raw[k]))*100, 2)) for k in ('QQQ', 'QLD', 'TQQQ')},
         recent=dict(dates=inp.days[-500:], close=[round(x, 1) for x in inp.close[-500:]], ma200=[round(sum(inp.close[i-199:i+1])/200, 1) for i in range(len(inp.close)-500, len(inp.close))], ma250=[round(sum(inp.close[i-249:i+1])/250, 1) for i in range(len(inp.close)-500, len(inp.close))], level=[x['direct'] for x in out[-500:]] ),
         perf=perf, changes=changes, ledger=dict(rows=led[-25:][::-1], n=len(led), late=late, differ=differ),
