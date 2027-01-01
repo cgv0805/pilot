@@ -1,0 +1,31 @@
+name: diag
+on:
+  push:
+    branches: [diag]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: |
+          cat > t.py <<'P'
+          import urllib.request,time
+          H='pilot-dashboard/1.0 (+https://github.com/cgv0805/pilot)';B='Mozilla/5.0'
+          F='https://fred.stlouisfed.org/graph/fredgraph.csv?id=%s&cosd=2026-11-01'
+          T=[('fred none',F%'WALCL',None),('fred honest',F%'WDTGAL',H),('fred moz',F%'WLRRAL',B),('fred honest2',F%'BAMLH0A0HYM2',H),('fred honest3',F%'PPIACO',H),
+          ('h41','https://www.federalreserve.gov/releases/h41/current/',H),('h15','https://www.federalreserve.gov/releases/h15/',H),
+          ('cboe','https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv',H),
+          ('nasdaq ndx','https://api.nasdaq.com/api/quote/NDX/historical?assetclass=index&fromdate=2026-12-20&todate=2026-12-31&limit=40',B),
+          ('nasdaq qqq','https://api.nasdaq.com/api/quote/QQQ/historical?assetclass=etf&fromdate=2026-12-20&todate=2026-12-31&limit=40',B),
+          ('bis','https://data.bis.org/static/bulk/WS_GLI_csv_col.zip',H)]
+          for s in ['%5ENDX','QQQ','QLD','TQQQ','DX-Y.NYB','GC%3DF','%5EVIX','SOXX']:
+              T.append(('yahoo '+s,'https://query1.finance.yahoo.com/v8/finance/chart/'+s+'?range=1mo&interval=1d',B))
+          for n,u,ua in T:
+              t=time.time()
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':ua,'Accept':'*/*'} if ua else {}),timeout=15);b=r.read();print('RES',n,r.status,len(b),'%.1fs'%(time.time()-t),b[-70:] if 'fred' in n else b[:60],flush=True)
+              except Exception as e: print('RES',n,'FAIL',type(e).__name__,str(e)[:80],'%.1fs'%(time.time()-t),flush=True)
+              time.sleep(1)
+          P
+          python3 t.py
+          for i in WALCL DGS2; do curl -s -m 15 -o o.csv -w "RES curl $i %{http_code} %{time_total} %{size_download}\n" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$i&cosd=2026-12-01"; done
