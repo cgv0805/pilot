@@ -5,32 +5,28 @@ on:
 jobs:
   d:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: |
           cat > t.py <<'P'
-          import time
-          from pilot import fetch as F, store, liquidity
-          T='2026-12-31'
-          def g(n,f):
-              t=time.time()
-              try: x=f(); print('RES',n,'OK %.1fs'%(time.time()-t),str(x)[:230],flush=True)
-              except Exception as e: print('RES',n,'FAIL %.1fs'%(time.time()-t),type(e).__name__,str(e)[:150],flush=True)
-          for k in ('QQQ','QLD','TQQQ','^NDX','^VIX'): g('yahoo '+k,lambda:list(F.yahoo(k,'2026-12-20',T).items())[-1])
-          for k in ('QQQ','TQQQ'): g('analysis '+k,lambda:(lambda d:(len(d),d[T],max(d)))(F.analysis(k,T)))
-          for k in ('index/.NDX','index/.VIX','stock/QQQ.O','stock/QLD','stock/TQQQ.O'): g('naver '+k,lambda:(lambda d:(len(d),max(d),d[max(d)]))(F.naver(k,T)))
-          g('h41',lambda:F.parse_h41(F.get('https://www.federalreserve.gov/releases/h41/current/')))
-          g('treasury',lambda:list(F.treasury('2026').items())[-1])
-          for k in ('NASDAQ100','VIXCLS','DGS2','BAA10Y','WALCL','COMPAPER','BUSLOANS','M2NS','QCNPAM770A','PPIACO'): g('fred '+k,lambda:list(F.fred(k,'2026-06-01').items())[-1])
-          g('gli',lambda:list(F.gli().items())[-1])
-          raw=store.load()
-          for k in ('ndx','vix','QQQ','QLD','TQQQ'):
-              for d in [d for d in raw[k] if d>'2026-12-24']: del raw[k][d]
-          raw['sp500_w']=raw['sp500_w'][:-1]
-          t=time.time(); tg,rep=F.update(raw); print('RES FULL %.1fs'%(time.time()-t),tg)
-          for r in rep: print('RES  ',r)
-          s=store.load()
-          print('RES same',[(k,max(abs((raw[k][d][0] if isinstance(raw[k][d],tuple) else raw[k][d])/(s[k][d][0] if isinstance(s[k][d],tuple) else s[k][d])-1) for d in raw[k] if d>'2026-12-24')) for k in ('ndx','vix','QQQ','QLD','TQQQ')])
+          import os,json,time,urllib.parse
+          from pilot import fetch as F
+          from zoneinfo import ZoneInfo
+          from datetime import datetime,timedelta,timezone
+          os.makedirs('o',exist_ok=True)
+          for n,t in dict(spx='^GSPC',dji='^DJI',rut='^RUT',sox='^SOX',n225='^N225',dax='^GDAXI',kospi='^KS11',hsi='^HSI',ftse='^FTSE',spy='SPY',sso='SSO',upro='UPRO').items():
+              try:
+                  u='https://query1.finance.yahoo.com/v8/finance/chart/'+urllib.parse.quote(t)+'?period1=-631152000&period2=1798800000&interval=1d'
+                  r=json.loads(F.get(u))['chart']['result'][0];q=r['indicators']['quote'][0]['close'];a=(r['indicators'].get('adjclose') or [{}])[0].get('adjclose') or q;tz=ZoneInfo(r['meta']['exchangeTimezoneName'])
+                  L=[((datetime(1970,1,1,tzinfo=timezone.utc)+timedelta(seconds=s)).astimezone(tz).date().isoformat(),c,x) for s,c,x in zip(r['timestamp'],q,a) if c and x]
+                  open('o/'+n+'.csv','w').write('date,close,adj\n'+'\n'.join('%s,%.7g,%.7g'%(d,c,x) for d,c,x in L));print('RES',n,len(L),L[0],L[-1],flush=True)
+              except Exception as e: print('RES',n,'FAIL',repr(e)[:200],flush=True)
+              time.sleep(2)
+          for s in ('DGS10','DGS2','DGS1','DTB3','DGS3MO','BAA','BAA10Y','VXOCLS'):
+              try: x=F.fred(s,'1950-01-01');open('o/'+s+'.csv','w').write('date,v\n'+'\n'.join(f'{d},{v}' for d,v in sorted(x.items())));print('RES',s,len(x),min(x),max(x),flush=True)
+              except Exception as e: print('RES',s,'FAIL',repr(e)[:150],flush=True)
           P
           python3 t.py
+      - uses: actions/upload-artifact@v4
+        with: {name: o, path: o}
