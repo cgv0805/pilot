@@ -84,8 +84,17 @@ def report(rows, qqq):
         g = [p for p in E if zone(p) == key]; n = 0; prev = -9
         for p in g:
             if order[p['month']]-prev >= 6: n += 1; prev = order[p['month']]
-        zones[key] = dict(n=len(g), groups=n, mean=round(st.fmean(p['real'] for p in g), 1), down=round(100*sum(p['real'] < 0 for p in g)/len(g)))
+        zones[key] = dict(n=len(g), groups=n, mean=round(st.fmean(p['real'] for p in g), 1), falls=sum(p['real'] < 0 for p in g))
+    # '낮음'이 얼마나 견디는지: 가장 긴 연속 구간을 뺐을 때와, 처음 낮아진 달만 셌을 때 (도리스 반례, pilot-lab #28)
+    runs = []
+    for i, p in enumerate(P):
+        if zone(p) != 'low': continue
+        if runs and runs[-1][-1] == i-1: runs[-1].append(i)
+        else: runs.append([i])
+    done = [[i for i in r if P[i]['real'] is not None] for r in runs]; big = max(done, key=len); tally = lambda ix: [sum(P[i]['real'] < 0 for i in ix), len(ix)]
+    check = dict(all=tally([i for r in done for i in r]), rest=tally([i for r in done if r is not big for i in r]), first=tally([r[0] for r in done if r]),
+        big=[P[big[0]]['month'], P[big[-1]]['month']], streak=len(runs[-1]) if runs[-1][-1] == len(P)-1 else 0)
     last = S[-1]
     return dict(score=[[m, round(z, 6)] for m, z, _ in S], lead=[[p['end'], round(p['pred'], 1), round(p['band'], 1), None if p['real'] is None else round(p['real'], 1)] for p in P],
-        stats={k: round(v, 2) for k, v in stats.items()}, zones=zones, zone=zone(P[-1]), base=round(P[-1]['base'], 1), month=last[0], gauge=max(0, min(100, 50+20*last[1])),
+        stats={k: round(v, 2) for k, v in stats.items()}, zones=zones, check=check, zone=zone(P[-1]), base=round(P[-1]['base'], 1), month=last[0], gauge=max(0, min(100, 50+20*last[1])),
         parts=[dict(name=NAME[k], value=round(V[-1][j], 2), unit=UNIT.get(k, '%'), push=round(last[2][j], 2)) for j, k in enumerate(KEYS)])
