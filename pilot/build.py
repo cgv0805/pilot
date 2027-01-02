@@ -3,7 +3,7 @@ import json, statistics as st
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from . import cal, engine, liquidity, store
+from . import cal, engine, liquidity, store, watch
 KST = ZoneInfo('Asia/Seoul')
 POS = {0: (0, 0, 0), 1: (1, 0, 0), 1.5: (.5, .5, 0), 2: (0, 1, 0), 2.25: (0, .75, .25), 3: (0, 0, 1)}
 SINCE = '2010-03-01'
@@ -136,6 +136,10 @@ def fear(raw):
     now = out[-1][1]
     return dict(date=out[-1][0], score=round(now), higher=round(100*sum(x >= now for _, x in out)/len(out)), n=len(out))
 
+def watched(raw):
+    try: return watch.report(store.rows('watch'), raw['QQQ'])
+    except Exception: return None
+
 def build(raw, target, rep, now=None, path=None):
     now = now or datetime.now(timezone.utc); out, why, inp = engine.replay(raw); L = out[-1]; b, s = L['bar'], L['state']; perf, _ = performance(out, raw)
     ch = [x for i, x in enumerate(out) if i and x['direct'] != out[i-1]['direct'] and x['bar']['next'] >= SINCE]
@@ -171,7 +175,7 @@ def build(raw, target, rep, now=None, path=None):
         recent=dict(dates=inp.days[-500:], close=[round(x, 1) for x in inp.close[-500:]], ma200=[round(sum(inp.close[i-199:i+1])/200, 1) for i in range(len(inp.close)-500, len(inp.close))], ma250=[round(sum(inp.close[i-249:i+1])/250, 1) for i in range(len(inp.close)-500, len(inp.close))], level=[x['direct'] for x in out[-500:]] ),
         perf=perf, changes=changes, ledger=dict(rows=led[-25:][::-1], n=len(led), late=late, differ=differ),
         channels=dict(QQQ=channel(qw, 'QQQ', '$'), SP500=channel(raw['sp500_w'], 'S&P 500', ''), SOXX=channel(raw['soxx_w'], 'SOXX', '$'), NDX=channel(list(ndxw.values()), '나스닥100', '')),
-        liq=liquidity.report(store.rows('z7'), raw['QQQ']), macro=macro and dict(macro, net=round(macro['net']/1e6, 6)), flow=flow, net=net, yoy=yoy,
+        liq=liquidity.report(store.rows('z7'), raw['QQQ']), watch=watched(raw), macro=macro and dict(macro, net=round(macro['net']/1e6, 6)), flow=flow, net=net, yoy=yoy,
         hy=dict(date=hy[-1]['date'], value=float(hy[-1]['value']), before=float(h0[-1]['value']) if h0 else None), sources=rep)
     store.save('ledger', ['signal', 'execution', 'direct', 'isa', 'published', 'source'], [[float(r[k]) if k in ('direct', 'isa') else r[k] for k in ('signal', 'execution', 'direct', 'isa', 'published', 'source')] for r in led])
     p = Path(path or Path(__file__).resolve().parents[1]/'site'/'data.json'); p.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

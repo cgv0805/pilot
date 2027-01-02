@@ -1,7 +1,7 @@
 """매일 자동으로 실행되는 갱신. 사람이 할 일은 없다.  --offline: 수집 없이 저장된 자료로 화면만 다시 만든다."""
 import os, sys
 from datetime import datetime, timezone
-from pilot import build, cal, fetch, liquidity, store
+from pilot import build, cal, fetch, liquidity, store, watch
 KO = {0: '현금', 1: '1배', 1.5: '1.5배', 2: '2배', 2.25: '2.25배', 3: '3배'}
 
 def main():
@@ -11,6 +11,12 @@ def main():
     else:
         target, rep = fetch.update(raw, now); rep.append(liquidity.update(z, raw, target))
         store.dump(raw); store.save('z7', list(z[0]), [list(r.values()) for r in z])
+        # 참고용 기록이다. 여기서 무슨 일이 생겨도 배율 판정과 갱신은 계속한다
+        try:
+            w = store.rows('watch'); n = len(w); note = watch.update(w, z, raw, now.isoformat(timespec='minutes'))
+            if len(w) > n: store.save('watch', watch.HEAD, [[r[k] for k in watch.HEAD] for r in w])
+            if note: print('  월말 기록:', note)
+        except Exception as e: print('  월말 기록 실패:', type(e).__name__, e)
     data, fresh = build.build(raw, target, rep, now)
     s = data['signal']; print(f"기준 {s['date']} / 직투 {KO[s['direct']]} / ISA {KO[s['isa']]} / 정상 {data['ok']} {data['waiting'] or ''}")
     for r in rep: print('  ', '정상' if r['ok'] else '확인', r['name'], r['last'], r['source'], r['note'])
