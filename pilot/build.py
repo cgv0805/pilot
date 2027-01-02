@@ -105,7 +105,9 @@ def outlook(out, inp):
 def channel(rows, label, unit):
     import math
     W = [(r['date'], float(r['close'])) for r in rows]; wk = lambda d: (cal.D(d).toordinal()-1)//7; fits = {}
-    for key, n in (('all', len(W)-1), ('10y', 520), ('5y', 260)):
+    # 'all'은 모든 자산이 2008년부터로 같다. 그보다 긴 기록이 있으면 'max'에 따로 둔다
+    n08 = sum(d >= '2008-01-01' for d, _ in W)-1
+    for key, n in (('all', n08), ('10y', 520), ('5y', 260), *([('max', len(W)-1)] if len(W)-1 > n08 else [])):
         w = W[-n-1:]; o = wk(w[0][0]); x = [wk(d)-o for d, _ in w]; y = [math.log(p) for _, p in w]
         mx, my = st.fmean(x[:-1]), st.fmean(y[:-1]); k = sum((a-mx)*(b-my) for a, b in zip(x[:-1], y))/sum((a-mx)**2 for a in x[:-1]); a0 = my-k*mx
         s = math.sqrt(sum((b-a0-k*a)**2 for a, b in zip(x[:-1], y))/(n-2))

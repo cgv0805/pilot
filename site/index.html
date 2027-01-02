@@ -49,8 +49,8 @@ nav{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--card)}nav 
 <details class="card"><summary>해마다 비교</summary><p class="s">위는 그해 수익률, 아래 작은 숫자는 그해 가장 깊었던 하락</p><div class="scroll"><table id="yrs"></table></div></details></section>
 <section id="channel"><h2 class="sec">장기 위치</h2>
 <style>.sig{display:grid;grid-template-columns:92px minmax(0,1fr) 64px;align-items:center;gap:12px;padding:10px 0;width:100%;text-align:left;border-top:1px solid var(--line)}.sig:first-child{border:0}.sig[aria-pressed=true] b{color:var(--hot)}.sig i{position:relative;display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line) 0 20%,var(--bg) 20% 80%,var(--line) 80%)}.sig i::before{content:"";position:absolute;left:50%;top:-4px;height:22px;width:2px;background:var(--sub)}.sig i::after{content:"";position:absolute;left:var(--p);top:-2px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--hot);border:2px solid var(--card)}.sig span{text-align:right;font-weight:700}</style>
-<div class="card"><h2 id="chh"></h2><p class="s" id="chs"></p><div class="chips" id="chp"></div><div class="chart" id="c-ch"></div></div>
-<div class="card"><h2>한눈에 비교</h2><p class="s">가운데가 장기 추세선입니다. 왼쪽 끝은 −2.5σ, 오른쪽 끝은 +2.5σ이며, 자산을 누르면 위 차트가 바뀝니다.</p><div id="sigs" style="margin-top:10px"></div></div>
+<div class="card"><h2 id="chh"></h2><p class="s" id="chs"></p><div class="chips" id="chp"></div><div class="chart" id="c-ch"></div><p class="s" id="chn" style="margin-top:12px"></p></div>
+<div class="card"><h2>한눈에 비교</h2><p class="s">위에서 고른 기간으로 비교합니다. 1985년부터를 고르면 나스닥100만 1985년, 나머지는 2008년부터입니다. 가운데가 장기 추세선입니다. 왼쪽 끝은 −2.5σ, 오른쪽 끝은 +2.5σ이며, 자산을 누르면 위 차트가 바뀝니다.</p><div id="sigs" style="margin-top:10px"></div></div>
 <div class="card"><h2>신호가 아니라 지도입니다</h2><p style="margin-top:6px">나스닥100의 10년 채널을 과거 시점마다 다시 그려 보니, −1σ 아래에서 1년 뒤 평균 수익률이 1995~2009년에는 +1%, 2010년 이후에는 +36%였습니다. +2σ 위에서는 각각 +34%, +5%였습니다. 시대마다 반대였으므로 위치만 보고 사거나 팔지 않습니다.</p></div>
 </section>
 <section id="liquidity"><h2 class="sec">유동성</h2>
