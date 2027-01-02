@@ -77,7 +77,15 @@ def report(rows, qqq):
     E = [p for p in P if p['real'] is not None]
     stats = dict(n=len(E), mae=st.fmean(abs(p['pred']-p['real']) for p in E), mae0=st.fmean(abs(p['base']-p['real']) for p in E),
         down=sum(p['pred'] < 0 for p in E), hit=sum(p['pred'] < 0 and p['real'] < 0 for p in E), falls=sum(p['real'] < 0 for p in E), cover=sum(abs(p['pred']-p['real']) < p['band'] for p in E)/len(E)*100)
+    # 예상이 과거 평균과 5%p 넘게 다를 때 실제로 어땠는지. 6개월씩 겹치므로 겹치지 않는 묶음도 센다
+    zone = lambda p: 'low' if p['pred']-p['base'] <= -5 else 'high' if p['pred']-p['base'] >= 5 else 'mid'
+    order = {m: i for i, m in enumerate(x[0] for x in S)}; zones = {}
+    for key in ('low', 'mid', 'high'):
+        g = [p for p in E if zone(p) == key]; n = 0; prev = -9
+        for p in g:
+            if order[p['month']]-prev >= 6: n += 1; prev = order[p['month']]
+        zones[key] = dict(n=len(g), groups=n, mean=round(st.fmean(p['real'] for p in g), 1), down=round(100*sum(p['real'] < 0 for p in g)/len(g)))
     last = S[-1]
-    return dict(score=[[m, round(z, 3)] for m, z, _ in S], lead=[[p['end'], round(p['pred'], 1), round(p['band'], 1), None if p['real'] is None else round(p['real'], 1)] for p in P],
-        stats={k: round(v, 2) for k, v in stats.items()}, month=last[0], gauge=max(0, min(100, 50+20*last[1])),
+    return dict(score=[[m, round(z, 6)] for m, z, _ in S], lead=[[p['end'], round(p['pred'], 1), round(p['band'], 1), None if p['real'] is None else round(p['real'], 1)] for p in P],
+        stats={k: round(v, 2) for k, v in stats.items()}, zones=zones, zone=zone(P[-1]), base=round(P[-1]['base'], 1), month=last[0], gauge=max(0, min(100, 50+20*last[1])),
         parts=[dict(name=NAME[k], value=round(V[-1][j], 2), unit=UNIT.get(k, '%'), push=round(last[2][j], 2)) for j, k in enumerate(KEYS)])

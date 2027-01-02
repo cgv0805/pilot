@@ -104,7 +104,9 @@ def outlook(out, inp):
 
 def channel(rows, label, unit):
     import math
+    # 끝난 주만 쓴다. 다음 거래일이 같은 주이면 아직 진행 중인 주다
     W = [(r['date'], float(r['close'])) for r in rows]; wk = lambda d: (cal.D(d).toordinal()-1)//7; fits = {}
+    while wk(W[-1][0]) == wk(cal.step(W[-1][0])): W.pop()
     # 'all'은 모든 자산이 2008년부터로 같다. 그보다 긴 기록이 있으면 'max'에 따로 둔다
     n08 = sum(d >= '2008-01-01' for d, _ in W)-1
     for key, n in (('all', n08), ('10y', 520), ('5y', 260), *([('max', len(W)-1)] if len(W)-1 > n08 else [])):
@@ -149,6 +151,7 @@ def build(raw, target, rep, now=None, path=None):
     macro = None
     try: macro = inp.month_flag(target, True)
     except engine.Wait: pass
+    flow = inp.flow_now(target)
     fk = sorted(raw['fed']); net = [[d, round(inp.net(d)/1e6, 3)] for d in fk]
     am = raw['assets_m']; yoy = [[r['month'], *(round((float(r[k])/float(am[i-12][k])-1)*100, 1) for k in ('dollar', 'gold', 'sp500'))] for i, r in enumerate(am) if i >= 12]
     hy = raw['hy']; h0 = [r for r in hy if r['date'] <= cal.shift(hy[-1]['date'], -91)]
@@ -168,7 +171,7 @@ def build(raw, target, rep, now=None, path=None):
         recent=dict(dates=inp.days[-500:], close=[round(x, 1) for x in inp.close[-500:]], ma200=[round(sum(inp.close[i-199:i+1])/200, 1) for i in range(len(inp.close)-500, len(inp.close))], ma250=[round(sum(inp.close[i-249:i+1])/250, 1) for i in range(len(inp.close)-500, len(inp.close))], level=[x['direct'] for x in out[-500:]] ),
         perf=perf, changes=changes, ledger=dict(rows=led[-25:][::-1], n=len(led), late=late, differ=differ),
         channels=dict(QQQ=channel(qw, 'QQQ', '$'), SP500=channel(raw['sp500_w'], 'S&P 500', ''), SOXX=channel(raw['soxx_w'], 'SOXX', '$'), NDX=channel(list(ndxw.values()), '나스닥100', '')),
-        liq=liquidity.report(store.rows('z7'), raw['QQQ']), macro=macro and dict(macro, net=round(macro['net']/1e6, 3)), net=net, yoy=yoy,
+        liq=liquidity.report(store.rows('z7'), raw['QQQ']), macro=macro and dict(macro, net=round(macro['net']/1e6, 6)), flow=flow, net=net, yoy=yoy,
         hy=dict(date=hy[-1]['date'], value=float(hy[-1]['value']), before=float(h0[-1]['value']) if h0 else None), sources=rep)
     store.save('ledger', ['signal', 'execution', 'direct', 'isa', 'published', 'source'], [[float(r[k]) if k in ('direct', 'isa') else r[k] for k in ('signal', 'execution', 'direct', 'isa', 'published', 'source')] for r in led])
     p = Path(path or Path(__file__).resolve().parents[1]/'site'/'data.json'); p.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

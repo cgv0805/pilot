@@ -68,6 +68,13 @@ class Inputs:
         flag = int(dn < 0 and bp > 0)
         return dict(flag=flag, net=dn, bp=bp, fed=h1, rate=y1) if detail else flag
 
+    def flow_now(self, d):
+        """가장 최근 관측과 91일 전의 비교. 화면용이며 배율 판정에는 쓰지 않는다"""
+        h1 = self.at(self.fk, d, 14, '연준 대차대조표'); h0 = self.at(self.fk, cal.shift(h1, -91), 7, '연준 대차대조표')
+        k = self.keys['y2']; y1 = self.at(k, d, 7, '미국 2년물'); y0 = self.at(k, cal.shift(y1, -91), 7, '미국 2년물'); yb = self.at(k, cal.shift(y1, -1), 7, '미국 2년물')
+        bp = lambda a, b: round((self.r[a]['y2'] - self.r[b]['y2'])*100, 1)
+        return dict(net=round((self.net(h1) - self.net(h0))/1e6, 6), bp=bp(y1, y0), day=bp(y1, yb), level=round(self.net(h1)/1e6, 3), y2=self.r[y1]['y2'], fed=h1, fed0=h0, rate=y1, rate0=y0)
+
     def bar(self, i, strict=False):
         days, c = self.days, self.close; d = days[i]
         e = days[i+1] if i+1 < len(days) else cal.step(d)
